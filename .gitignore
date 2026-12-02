@@ -227,3 +227,6 @@ node_modules/
 *.tsbuildinfo
 coverage/
 .DS_Store
+
+# The web app keeps its code in src/lib (the Python template above ignores lib/)
+!src/lib/
