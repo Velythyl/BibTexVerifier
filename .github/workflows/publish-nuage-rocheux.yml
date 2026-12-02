@@ -1,0 +1,60 @@
+name: Publish to Nuage Rocheux
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-nuage-rocheux
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tool
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build tool
+        run: |
+          npm ci
+          npm run build
+
+      - name: Publish artifact to hub
+        env:
+          HUB_TOKEN: ${{ secrets.HUB_TOKEN }}
+          HUB_REPOSITORY: Velythyl/nuagerocheux
+          TOOL_SLUG: BibTexVerifier
+        run: |
+          if [ -z "${HUB_TOKEN}" ]; then
+            echo "HUB_TOKEN secret is required to publish ${TOOL_SLUG} to ${HUB_REPOSITORY}."
+            exit 1
+          fi
+
+          git clone "https://x-access-token:${HUB_TOKEN}@github.com/${HUB_REPOSITORY}.git" hub
+          rm -rf "hub/tool-artifacts/${TOOL_SLUG}"
+          mkdir -p "hub/tool-artifacts/${TOOL_SLUG}"
+          cp -R dist/. "hub/tool-artifacts/${TOOL_SLUG}/"
+
+          cd hub
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "tool-artifacts/${TOOL_SLUG}"
+
+          if git diff --cached --quiet; then
+            echo "No artifact changes to publish."
+            exit 0
+          fi
+
+          git commit -m "Update ${TOOL_SLUG} artifact"
+          git pull --rebase origin main
+          git push origin main
